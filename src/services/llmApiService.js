@@ -107,10 +107,20 @@ export async function callLLM(settings, messages, onUpdate) {
 }
 
 export function buildRAGMessages(contextText, userQuery) {
+  if (!contextText) {
+    return [
+      {
+        role: 'system',
+        content: '你是智能助手。'
+      },
+      { role: 'user', content: userQuery }
+    ]
+  }
+
   return [
     {
       role: 'system',
-      content: `你是智能助手。基于参考资料回答。\n\n参考资料：\n${contextText}`
+      content: `你是智能助手。这里有一些提取到的参考资料：\n\n${contextText}\n\n请优先基于上述参考资料回答用户的问题。如果参考资料中没有关于用户问题的内容，请直接利用你自身的知识给出合理的解答，不要说“参考资料没提”。`
     },
     { role: 'user', content: userQuery }
   ]

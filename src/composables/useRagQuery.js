@@ -21,13 +21,10 @@ export function useRagQuery() {
       const context = await retrieveContext(graphStore, query, settings)
       ragStore.setLastContext(context)
 
-      if (!context) {
-        ragStore.addMessage('assistant', '未在知识图谱中找到与问题相关的信息。请先导入相关数据，或尝试使用不同的关键词提问。')
-        return
+      // Highlight related nodes if any
+      if (context && context.nodeIds) {
+        graphStore.setHighlightedNodes(context.nodeIds)
       }
-
-      // Highlight related nodes
-      graphStore.setHighlightedNodes(context.nodeIds)
 
       // 1. Create a placeholder message for the assistant
       const assistantMsgId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
@@ -36,13 +33,14 @@ export function useRagQuery() {
         role: 'assistant',
         content: '',
         reasoning: '',
-        context,
+        context: context || null, // UI will hide button if context is null
         timestamp: Date.now()
       }
       ragStore.messages.push(placeholderMsg)
 
       // 2. Build messages and call LLM with streaming callback
-      const messages = buildRAGMessages(context.text, query)
+      const contextText = context ? context.text : null
+      const messages = buildRAGMessages(contextText, query)
       
       await callLLM(settings, messages, (update) => {
         ragStore.updateMessage(assistantMsgId, update)

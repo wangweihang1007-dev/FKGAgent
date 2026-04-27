@@ -71,9 +71,12 @@ router.post('/:graphId/search', async (req, res) => {
 
     const db = getDB()
     const rows = db.exec(`SELECT id, fileName, content FROM files WHERE graphId = '${graphId}'`)
-    if (rows.length === 0) return res.json([])
-
-    const files = rows[0].values.map(v => ({ id: v[0], fileName: v[1], content: v[2] }))
+    
+    let files = []
+    if (rows.length > 0) {
+      files = rows[0].values.map(v => ({ id: v[0], fileName: v[1], content: v[2] }))
+    }
+    
     const results = []
 
     for (const file of files) {

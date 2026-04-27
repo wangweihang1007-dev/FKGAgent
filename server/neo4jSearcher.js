@@ -19,8 +19,9 @@ export async function getGlobalKnowledge(keywords) {
     const result = await session.executeRead(tx =>
       tx.run(`
         MATCH (n)-[r]-(m)
-        WHERE n.name IN $keywords OR m.name IN $keywords
-        RETURN n.name as start, type(r) as rel, m.name as end
+        WHERE any(kw IN $keywords WHERE n.id CONTAINS kw) 
+           OR any(kw IN $keywords WHERE m.id CONTAINS kw)
+        RETURN n.id as start, type(r) as rel, m.id as end
         LIMIT 30
       `, { keywords })
     );

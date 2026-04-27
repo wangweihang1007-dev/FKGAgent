@@ -20,13 +20,28 @@ export async function extractWithLLM(text, settings) {
 
   const systemPrompt = settings.extractionPrompt || getDefaultPrompt()
 
+  // DeepSeek-Reasoner uses a LOT of tokens for thinking. We must increase the limit for extraction.
+  const extractionSettings = {
+    ...settings,
+    maxTokens: Math.max(settings.maxTokens || 4096, 4096)
+  }
+
   const messages = [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: truncated }
   ]
 
-  const res = await callLLM(settings, messages)
-  const raw = typeof res === 'string' ? res : (res.content || JSON.stringify(res))
+  const res = await callLLM(extractionSettings, messages)
+  
+  let raw = ''
+  if (typeof res === 'string') {
+    raw = res
+  } else {
+    // DeepSeek R1 sometimes outputs the final JSON inside reasoning_content by mistake.
+    // Combine them so the parser can locate the JSON block wherever it is.
+    raw = (res.content || '') + '\n' + (res.reasoning || '')
+  }
+  
   return parseExtractionResult(raw)
 }
 
