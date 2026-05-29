@@ -1,6 +1,7 @@
 import { extractKeywords } from '@/utils/textTokenizer'
 import { findSeedNodes } from './graphService'
 import { searchFiles } from './apiClient'
+import { translateToCypher } from './cypherTranslator'
 
 /**
  * Retrieve context for RAG query.
@@ -10,13 +11,24 @@ export async function retrieveContext(graphStore, query, settings) {
   const keywords = extractKeywords(query)
   if (keywords.length === 0) return null
 
+  // Generate dynamic Cypher query if query is graph relationship related
+  let cypherQuery = ""
+  try {
+    cypherQuery = await translateToCypher(query, keywords, settings)
+    if (cypherQuery) {
+      console.log('[GraphRAG] Generated Neo4j Cypher query:', cypherQuery)
+    }
+  } catch (e) {
+    console.warn('[ragRetriever] Failed to generate dynamic Cypher:', e.message)
+  }
+
   // 1. File content retrieval (PRIMARY source)
   let fileResults = []
   let globalKnowledge = ""
   const graphId = graphStore.currentGraphId
   if (graphId) {
     try {
-      const response = await searchFiles(graphId, keywords)
+      const response = await searchFiles(graphId, keywords, cypherQuery, query)
       if (response && response.results) {
         fileResults = response.results
         globalKnowledge = response.globalKnowledge || ""
@@ -57,7 +69,7 @@ export async function retrieveContext(graphStore, query, settings) {
 /**
  * Format context: document content first (primary), graph structure second (supplementary)
  */
-function formatCombinedContext(fileResults, subgraph, globalKnowledge) {
+export function formatCombinedContext(fileResults, subgraph, globalKnowledge) {
   const lines = []
 
   // ── Document content (PRIMARY) ────────────────────────────

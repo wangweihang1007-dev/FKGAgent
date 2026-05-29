@@ -95,9 +95,9 @@ export async function deleteFileApi(fileId) {
   })
 }
 
-export async function searchFiles(graphId, keywords) {
+export async function searchFiles(graphId, keywords, cypherQuery = "", query = "") {
   return request(`/files/${graphId}/search`, {
     method: 'POST',
-    body: JSON.stringify({ keywords })
+    body: JSON.stringify({ keywords, cypherQuery, query })
   })
 }

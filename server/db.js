@@ -78,10 +78,21 @@ async function initDB() {
       graphId TEXT NOT NULL,
       role TEXT NOT NULL,
       content TEXT NOT NULL,
+      reasoning TEXT,
+      thinkingSteps TEXT,
+      jsonReport TEXT,
+      checkedAdvice TEXT,
       context TEXT,
       timestamp INTEGER NOT NULL
     )
   `)
+
+  // Incremental safe migrations for existing databases
+  try { db.run('ALTER TABLE messages ADD COLUMN reasoning TEXT') } catch (e) {}
+  try { db.run('ALTER TABLE messages ADD COLUMN thinkingSteps TEXT') } catch (e) {}
+  try { db.run('ALTER TABLE messages ADD COLUMN jsonReport TEXT') } catch (e) {}
+  try { db.run('ALTER TABLE messages ADD COLUMN checkedAdvice TEXT') } catch (e) {}
+
   db.run(`
     CREATE TABLE IF NOT EXISTS files (
       id TEXT PRIMARY KEY,
@@ -93,6 +104,16 @@ async function initDB() {
       importedAt INTEGER NOT NULL
     )
   `)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS file_chunks (
+      id TEXT PRIMARY KEY,
+      fileId TEXT NOT NULL,
+      graphId TEXT NOT NULL,
+      chunkIndex INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      embedding TEXT NOT NULL
+    )
+  `)
 
   // Create indexes (IF NOT EXISTS is not supported for indexes in sql.js, use try/catch)
   const indexes = [
@@ -101,6 +122,8 @@ async function initDB() {
     'CREATE INDEX IF NOT EXISTS idx_import_history_graphId ON import_history(graphId)',
     'CREATE INDEX IF NOT EXISTS idx_messages_graphId ON messages(graphId)',
     'CREATE INDEX IF NOT EXISTS idx_files_graphId ON files(graphId)',
+    'CREATE INDEX IF NOT EXISTS idx_file_chunks_graphId ON file_chunks(graphId)',
+    'CREATE INDEX IF NOT EXISTS idx_file_chunks_fileId ON file_chunks(fileId)',
   ]
   for (const sql of indexes) {
     try { db.run(sql) } catch { /* index may already exist */ }

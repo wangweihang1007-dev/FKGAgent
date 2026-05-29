@@ -3,7 +3,7 @@ import { useGraphStore } from '@/stores/graphStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useRagStore } from '@/stores/ragStore'
 import { retrieveContext } from '@/services/ragRetriever'
-import { callLLM, buildRAGMessages } from '@/services/llmApiService'
+import { runAgentLoop } from '@/services/agentEngine'
 
 export function useRagQuery() {
   const graphStore = useGraphStore()
@@ -17,7 +17,7 @@ export function useRagQuery() {
     ragStore.setLoading(true)
 
     try {
-      // Retrieve context from knowledge graph + imported files
+      // Retrieve context from knowledge graph + imported files (for D3 highlighting)
       const context = await retrieveContext(graphStore, query, settings)
       ragStore.setLastContext(context)
 
@@ -33,18 +33,21 @@ export function useRagQuery() {
         role: 'assistant',
         content: '',
         reasoning: '',
+        thinkingSteps: [],
+        jsonReport: null,
+        checkedAdvice: null,
         context: context || null, // UI will hide button if context is null
         timestamp: Date.now()
       }
       ragStore.messages.push(placeholderMsg)
 
-      // 2. Build messages and call LLM with streaming callback
-      const contextText = context ? context.text : null
-      const messages = buildRAGMessages(contextText, query)
-      
-      await callLLM(settings, messages, (update) => {
+      // 2. Call the ReAct autonomous Agent loop
+      await runAgentLoop(query, settings, graphStore, (update) => {
         ragStore.updateMessage(assistantMsgId, update)
       })
+
+      // 3. Persist the final assistant message with all thinkingSteps/report data to database!
+      await ragStore.persistMessage(assistantMsgId)
     } catch (e) {
       ragStore.addMessage('assistant', `查询失败: ${e.message}`)
     } finally {

@@ -10,12 +10,15 @@ export const useRagStore = defineStore('rag', () => {
   const isLoading = ref(false)
   const lastContext = ref(null)
 
-  async function addMessage(role, content, context = null, reasoning = '') {
+  async function addMessage(role, content, context = null, reasoning = '', thinkingSteps = [], jsonReport = null, checkedAdvice = null) {
     const msg = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       role,
       content,
       reasoning,
+      thinkingSteps,
+      jsonReport,
+      checkedAdvice,
       context,
       timestamp: Date.now()
     }
@@ -37,6 +40,21 @@ export const useRagStore = defineStore('rag', () => {
     if (msg) {
       if (data.content !== undefined) msg.content = data.content
       if (data.reasoning !== undefined) msg.reasoning = data.reasoning
+      if (data.thinkingSteps !== undefined) msg.thinkingSteps = data.thinkingSteps
+      if (data.jsonReport !== undefined) msg.jsonReport = data.jsonReport
+      if (data.checkedAdvice !== undefined) msg.checkedAdvice = data.checkedAdvice
+    }
+  }
+
+  async function persistMessage(id) {
+    const msg = messages.value.find(m => m.id === id)
+    const graphId = graphStore.currentGraphId
+    if (msg && graphId) {
+      try {
+        await postMessage(graphId, msg)
+      } catch (e) {
+        console.warn('[ragStore] Failed to persist message to backend:', e.message)
+      }
     }
   }
 
@@ -92,6 +110,6 @@ export const useRagStore = defineStore('rag', () => {
 
   return {
     messages, isLoading, lastContext,
-    addMessage, updateMessage, setLoading, setLastContext, clearMessages
+    addMessage, updateMessage, persistMessage, setLoading, setLastContext, clearMessages
   }
 })
